@@ -55,8 +55,9 @@ function Get-RunningServer {
     try { $sr = New-Object System.IO.StreamReader($rs.GetResponseStream()); $txt = $sr.ReadToEnd() } finally { $rs.Close() }
     if ($txt -match 'speditions-tool') {
       $v = ''
-      try { $v = [string]($txt | ConvertFrom-Json).version } catch {}
-      return @{ Port = $p; Version = $v }
+      $u = $false
+      try { $j = $txt | ConvertFrom-Json; $v = [string]$j.version; $u = ($j.update -eq $true) } catch {}
+      return @{ Port = $p; Version = $v; Update = $u }
     }
   } catch {}
   return $null
@@ -77,13 +78,19 @@ function Start-ServerProcess {
 }
 
 # Waits until the server answers (and, if given, with this version).
+# A new version only counts as started if its own update part works too: otherwise it could
+# never be replaced by a fixed version, so it is treated like a version that does not start.
 # If the server process ends early, it waits only a moment longer.
 function Wait-Server([string]$Version, [int]$Seconds, $Proc) {
   $limit = $Seconds * 2
   for ($i = 0; $i -lt $limit; $i++) {
     Start-Sleep -Milliseconds 500
     $r = Get-RunningServer
-    if ($r -and (-not $Version -or $r.Version -eq $Version)) { return $r }
+    if ($r -and -not $Version) { return $r }
+    if ($r -and $r.Version -eq $Version) {
+      if ($r.Update) { return $r }
+      return $null
+    }
     if ($Proc) {
       try { if ($Proc.HasExited) { $Proc = $null; $limit = [Math]::Min($limit, $i + 4) } } catch {}
     }

@@ -868,7 +868,7 @@ function Invoke-Request($ctx) {
   $path = $req.Url.AbsolutePath
   $hostName = $req.Url.Host
   if ($hostName -ne 'localhost' -and $hostName -ne '127.0.0.1') { Send-Text $ctx 403 'text/plain' 'forbidden'; return }
-  if ($path -eq '/api/ping') { Send-Json $ctx ([ordered]@{ app = 'speditions-tool'; version = $Version }); return }
+  if ($path -eq '/api/ping') { Send-Json $ctx ([ordered]@{ app = 'speditions-tool'; version = $Version; update = $UpdateLoaded }); return }
   $script:LastRequest = Get-Date
   if ($path -eq '/' -or $path -eq '/index.html') {
     if ($req.QueryString['code'] -or $req.QueryString['error']) { Complete-MsLogin $ctx; return }
