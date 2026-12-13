@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="tool-token" content="__TOKEN__">
+<title>Speditions-Anfragen</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6b3c'/%3E%3Cpath d='M6 20V11h12v9M18 14h4l4 4v2h-8' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='10' cy='22' r='2.4' fill='white'/%3E%3Ccircle cx='22' cy='22' r='2.4' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/ui/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <a class="brand" href="#/">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M6 20V11h12v9M18 14h4l4 4v2h-8" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="10" cy="22" r="2.4" fill="#fff"/><circle cx="22" cy="22" r="2.4" fill="#fff"/></svg>
+      <span>Speditions-Anfragen</span>
+    </a>
+    <nav>
+      <a class="navlink" href="#/neu">Neue Anfrage</a>
+      <a class="navlink" href="#/">Aufträge</a>
+      <a class="navlink" href="#/einstellungen">Einstellungen</a>
+    </nav>
+  </div>
+</header>
+<main id="main"><div class="loading">Wird geladen …</div></main>
+<footer class="foot"><button class="linkbtn" id="footWunsch" type="button">Wunsch oder Problem? An Alex schreiben</button><span class="small muted" id="footVersion"></span></footer>
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true"><div class="modal-box" id="modalBox"></div></div>
+<div id="toast" class="toast hidden" role="status"></div>
+<script src="/ui/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+# Vorlagen fuer die Erstinstallation (Auftrag, Signatur): bleiben privat, nur in der ZIP fuer den Laptop
+app/vorlagen/
+._*
+.DS_Store

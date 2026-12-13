@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speditions-Anfragen: So geht's</title>
+<style>
+  body { font-family: "Segoe UI", system-ui, sans-serif; font-size: 18px; line-height: 1.5; color: #1c2420; background: #f4f5f1; margin: 0; }
+  .page { max-width: 820px; margin: 0 auto; padding: 32px 24px 60px; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 34px 0 12px; color: #24552f; }
+  .lead { color: #5c6a62; margin: 0 0 18px; }
+  ol { padding-left: 0; list-style: none; counter-reset: s; margin: 0; }
+  ol > li { counter-increment: s; background: #fff; border: 1px solid #dde2da; border-radius: 12px; padding: 14px 18px 14px 62px; margin-bottom: 10px; position: relative; }
+  ol > li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 32px; height: 32px; border-radius: 50%; background: #2f6b3c; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  b, strong { font-weight: 700; }
+  .key { display: inline-block; border: 1px solid #c6cdc3; border-bottom-width: 2px; border-radius: 6px; padding: 0 7px; background: #fafbf8; font-size: 16px; }
+  .btn { display: inline-block; background: #2f6b3c; color: #fff; border-radius: 7px; padding: 1px 9px; font-weight: 600; font-size: 16px; white-space: nowrap; }
+  .note { background: #fff3dc; border: 1px solid #f0d29c; border-radius: 10px; padding: 10px 14px; margin-top: 8px; font-size: 16px; }
+  ul { margin: 6px 0 0; padding-left: 22px; }
+  li li { margin-bottom: 4px; }
+  .tips { background: #fff; border: 1px solid #dde2da; border-radius: 12px; padding: 6px 22px 14px; }
+  .tips li { margin: 8px 0; }
+  .help { margin-top: 30px; background: #e9f2ea; border-radius: 12px; padding: 14px 18px; }
+  @media print { body { background: #fff; font-size: 15px; } .page { padding: 0; } ol > li, .tips { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Speditions-Anfragen: So geht's</h1>
+  <p class="lead">Sie geben einen Transport ein, Claude sucht passende Speditionen in der Nähe der Ladestelle und schreibt eine Anfrage. Sie wählen aus, wen Sie anschreiben, und senden mit einem Klick aus Ihrem Postfach.</p>
+
+  <h2>Einmal einrichten (etwa 5 Minuten)</h2>
+  <ol>
+    <li><b>ZIP-Datei freigeben.</b> Mit der rechten Maustaste auf <b>Speditions-Anfragen.zip</b> klicken, <b>Eigenschaften</b> wählen, unten den Haken bei <b>Zulassen</b> setzen und <b>OK</b> klicken.
+      <div class="note">Gibt es das Kästchen „Zulassen“ nicht, einfach mit dem nächsten Schritt weitermachen.</div></li>
+    <li><b>Entpacken.</b> Wieder mit der rechten Maustaste auf die ZIP-Datei klicken, <b>Alle extrahieren …</b> wählen und <b>Extrahieren</b> klicken. Es entsteht ein Ordner „Speditions-Anfragen“.</li>
+    <li><b>Starten.</b> Im neuen Ordner <b>Speditions-Anfragen starten</b> doppelklicken. Nach ein paar Sekunden öffnet sich das Tool im Browser. Ab jetzt liegt auf dem Desktop das grüne Symbol <b>Speditions-Anfragen</b>, damit starten Sie es künftig.
+      <div class="note">Erscheint ein blaues Fenster „Der Computer wurde durch Windows geschützt“: auf <b>Weitere Informationen</b> und dann <b>Trotzdem ausführen</b> klicken. Fragt Windows, ob die Datei ausgeführt werden soll: <b>Ausführen</b>.</div></li>
+    <li><b>Einstellungen ausfüllen</b> (oben rechts im Tool):
+      <ul>
+        <li><b>Signatur</b> vervollständigen, vor allem Telefon und E-Mail. Sie steht unter jeder Anfrage.</li>
+        <li><b>Ihre E-Mail-Adresse</b> eintragen.</li>
+        <li><b>Mailversand</b> wählen: <b>Outlook-Programm</b>, wenn Sie Outlook auf diesem Laptop benutzen. Sonst <b>Microsoft 365</b> und einmal <span class="btn">Mit Microsoft anmelden</span>.</li>
+        <li><span class="btn">Testmail an mich senden</span> klicken und im Posteingang nachsehen, ob sie angekommen ist.</li>
+        <li><span class="btn">Verbindung zu Claude testen</span> klicken. Steht dort, Claude sei nicht angemeldet: Windows-Taste drücken, <span class="key">cmd</span> eingeben, <span class="key">Enter</span>, dann <span class="key">claude</span> eingeben, <span class="key">Enter</span>, anmelden und das schwarze Fenster schließen.</li>
+      </ul></li>
+  </ol>
+
+  <h2>Eine Anfrage stellen</h2>
+  <ol>
+    <li><span class="btn">Neue Anfrage</span> klicken und die Felder ausfüllen: was, wie viel, <b>von wo</b> und <b>wohin</b> (jeweils mit Postleitzahl), wann, welches Fahrzeug, besondere Anforderungen. Dann <span class="btn">Speditionen suchen</span>.</li>
+    <li>Claude sucht jetzt etwa <b>10 bis 20 Minuten</b> im Internet und prüft die Kontaktdaten auf den Webseiten der Firmen. Sie können währenddessen etwas anderes machen oder das Fenster schließen, die Suche läuft weiter.</li>
+    <li>Danach sehen Sie die <b>Liste der Speditionen</b> mit Telefon und E-Mail und darunter die fertige <b>Anfrage-Mail</b>. Hat eine Postleitzahl nicht zum Ort gepasst, korrigiert Claude sie und sagt es Ihnen im gelben Kasten oben.</li>
+    <li><b>Firmen anklicken</b>, die Sie anschreiben möchten. Die Mail können Sie direkt im Textfeld ändern, oder Sie schreiben unter <b>Mit Claude ändern</b>, was anders sein soll, zum Beispiel „bitte kürzer“ oder „nach einem Festpreis pro Ladung fragen“.</li>
+    <li><span class="btn">Anfrage senden</span> klicken, die Liste prüfen und <span class="btn">Jetzt senden</span>. Jede Firma bekommt eine eigene Mail. Die Mails stehen danach in Outlook unter „Gesendete Elemente“, die Antworten kommen ganz normal in Ihr Postfach.
+      <div class="note">Fragt Outlook, ob ein Programm E-Mails in Ihrem Namen senden darf: <b>Zulassen</b> wählen.</div></li>
+  </ol>
+
+  <h2>Gut zu wissen</h2>
+  <div class="tips"><ul>
+    <li><b>Testmodus</b> (in den Einstellungen): Alle Anfragen gehen an Sie selbst statt an die Speditionen. Gut zum Ausprobieren.</li>
+    <li><b>„nur aus Verzeichnis“</b> bei einer E-Mail heißt: Die Adresse stammt aus einem Branchenverzeichnis, nicht von der Webseite der Firma. Im Zweifel kurz anrufen.</li>
+    <li>Firmen <b>ohne E-Mail</b> stehen unten in der Liste, mit Telefonnummer.</li>
+    <li>Bereits angeschriebene Firmen bekommen ein grünes Häkchen, damit niemand zweimal dieselbe Anfrage bekommt.</li>
+    <li><b>Neue Versionen</b> kommen von selbst: Das Tool sieht bei jedem Start nach und spielt sie in ein paar Sekunden ein. Danach steht oben ein grüner Hinweis, was neu ist. Ihre Aufträge und Einstellungen bleiben dabei erhalten.</li>
+    <li>Ihre Aufträge liegen im Ordner <b>Dokumente › Speditions-Tool</b>.</li>
+    <li>Die Suche nutzt Ihr Claude-Abo. Ist das Kontingent gerade aufgebraucht, sagt das Tool Bescheid. Dann einfach später noch einmal suchen.</li>
+  </ul></div>
+
+  <div class="help"><b>Wenn etwas nicht klappt oder Sie sich etwas wünschen:</b> unten im Tool auf <b>Wunsch oder Problem? An Alex schreiben</b> klicken. Alex bekommt das als E-Mail und bringt die Verbesserung mit der nächsten Version zu Ihnen.<br>Startet das Tool gar nicht: ein Foto vom Bildschirm an Alex schicken.</div>
+</div>
+</body>
+</html>
