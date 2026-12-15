@@ -10,41 +10,122 @@
   h1 { font-size: 30px; margin: 0 0 6px; }
   h2 { font-size: 22px; margin: 34px 0 12px; color: #24552f; }
   .lead { color: #5c6a62; margin: 0 0 18px; }
+  .need { background: #fff; border: 1px solid #dde2da; border-radius: 12px; padding: 10px 18px; font-size: 16px; }
   ol { padding-left: 0; list-style: none; counter-reset: s; margin: 0; }
-  ol > li { counter-increment: s; background: #fff; border: 1px solid #dde2da; border-radius: 12px; padding: 14px 18px 14px 62px; margin-bottom: 10px; position: relative; }
+  ol > li { counter-increment: s; background: #fff; border: 1px solid #dde2da; border-radius: 12px; padding: 14px 18px 16px 62px; margin-bottom: 12px; position: relative; }
   ol > li::before { content: counter(s); position: absolute; left: 16px; top: 14px; width: 32px; height: 32px; border-radius: 50%; background: #2f6b3c; color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; }
   b, strong { font-weight: 700; }
-  .key { display: inline-block; border: 1px solid #c6cdc3; border-bottom-width: 2px; border-radius: 6px; padding: 0 7px; background: #fafbf8; font-size: 16px; }
   .btn { display: inline-block; background: #2f6b3c; color: #fff; border-radius: 7px; padding: 1px 9px; font-weight: 600; font-size: 16px; white-space: nowrap; }
-  .note { background: #fff3dc; border: 1px solid #f0d29c; border-radius: 10px; padding: 10px 14px; margin-top: 8px; font-size: 16px; }
+  .note { background: #fff3dc; border: 1px solid #f0d29c; border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: 16px; }
   ul { margin: 6px 0 0; padding-left: 22px; }
   li li { margin-bottom: 4px; }
   .tips { background: #fff; border: 1px solid #dde2da; border-radius: 12px; padding: 6px 22px 14px; }
   .tips li { margin: 8px 0; }
   .help { margin-top: 30px; background: #e9f2ea; border-radius: 12px; padding: 14px 18px; }
-  @media print { body { background: #fff; font-size: 15px; } .page { padding: 0; } ol > li, .tips { break-inside: avoid; } }
+
+  /* small drawings of what Windows shows */
+  .shot { margin: 12px 0 4px; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px; line-height: 1.4; color: #1b1b1b; }
+  .shot .cap { font-size: 14px; color: #5c6a62; margin-top: 4px; }
+  .win { max-width: 470px; background: #fff; border: 1px solid #b9b9b9; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.12); overflow: hidden; }
+  .win .tb { display: flex; justify-content: space-between; padding: 7px 12px; background: #f3f3f3; border-bottom: 1px solid #e1e1e1; font-size: 13px; }
+  .win .tabs { display: flex; gap: 14px; padding: 6px 12px 0; border-bottom: 1px solid #e1e1e1; font-size: 13px; color: #555; }
+  .win .tabs span { padding-bottom: 5px; }
+  .win .tabs span.on { border-bottom: 2px solid #0067c0; color: #1b1b1b; }
+  .win .bd { padding: 12px 14px; }
+  .row { display: grid; grid-template-columns: 80px 1fr; gap: 10px; margin: 4px 0; }
+  .row .k { color: #555; }
+  .dim { color: #8a8a8a; }
+  .cb { display: inline-block; width: 14px; height: 14px; border: 1px solid #767676; border-radius: 3px; vertical-align: -2px; margin-right: 6px; background: #fff; position: relative; }
+  .cb.on { background: #0067c0; border-color: #0067c0; }
+  .cb.on::after { content: ""; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .wbs { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .wb { display: inline-block; min-width: 74px; text-align: center; padding: 4px 10px; border: 1px solid #c4c4c4; border-radius: 4px; background: #fdfdfd; font-size: 13px; }
+  .wb.pri { background: #0067c0; border-color: #0067c0; color: #fff; }
+  .hl { position: relative; outline: 3px solid #e8590c; outline-offset: 3px; border-radius: 4px; }
+  .mk { position: absolute; top: -13px; right: -13px; width: 22px; height: 22px; border-radius: 50%; background: #e8590c; color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .menu { width: 250px; background: #f9f9f9; border: 1px solid #c9c9c9; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.14); padding: 5px; }
+  .menu div { padding: 6px 12px; border-radius: 4px; }
+  .menu .sep { height: 1px; padding: 0; margin: 4px 6px; background: #e0e0e0; }
+  .files .bd > div { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 4px; }
+  .ic { width: 18px; height: 18px; border-radius: 3px; flex: none; }
+  .ic.dir { background: #f4c542; border-radius: 2px 6px 3px 3px; }
+  .ic.doc { background: #fff; border: 1px solid #9a9a9a; }
+  .ic.run { background: #4a4a4a; }
+  .ss { max-width: 470px; background: #0063b1; color: #fff; border-radius: 6px; padding: 18px 20px 16px; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  .ss .t { font-size: 21px; font-weight: 600; margin-bottom: 8px; }
+  .ss a { color: #fff; text-decoration: underline; }
+  .ss .wbs .wb { background: transparent; color: #fff; border: 2px solid #fff; border-radius: 0; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+  .pills span { display: inline-flex; align-items: center; gap: 7px; padding: 3px 12px 3px 4px; border-radius: 99px; border: 1px solid #dde2da; background: #fff; font-size: 15px; font-weight: 600; color: #24552f; }
+  .pills i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; background: #2f6b3c; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  @media print { body { background: #fff; font-size: 15px; } .page { padding: 0; } ol > li, .tips, .shot { break-inside: avoid; } }
 </style>
 </head>
 <body>
 <div class="page">
   <h1>Speditions-Anfragen: So geht's</h1>
   <p class="lead">Sie geben einen Transport ein, Claude sucht passende Speditionen in der Nähe der Ladestelle und schreibt eine Anfrage. Sie wählen aus, wen Sie anschreiben, und senden mit einem Klick aus Ihrem Postfach.</p>
+  <div class="need"><b>Sie brauchen:</b> Ihren Windows-Laptop mit Outlook, Internet und Ihr Claude-Konto. Die Einrichtung dauert etwa 10 Minuten und ist nur einmal nötig.</div>
 
-  <h2>Einmal einrichten (etwa 5 Minuten)</h2>
+  <h2>Einmal einrichten</h2>
   <ol>
-    <li><b>ZIP-Datei freigeben.</b> Mit der rechten Maustaste auf <b>Speditions-Anfragen.zip</b> klicken, <b>Eigenschaften</b> wählen, unten den Haken bei <b>Zulassen</b> setzen und <b>OK</b> klicken.
-      <div class="note">Gibt es das Kästchen „Zulassen“ nicht, einfach mit dem nächsten Schritt weitermachen.</div></li>
-    <li><b>Entpacken.</b> Wieder mit der rechten Maustaste auf die ZIP-Datei klicken, <b>Alle extrahieren …</b> wählen und <b>Extrahieren</b> klicken. Es entsteht ein Ordner „Speditions-Anfragen“.</li>
-    <li><b>Starten.</b> Im neuen Ordner <b>Speditions-Anfragen starten</b> doppelklicken. Nach ein paar Sekunden öffnet sich das Tool im Browser. Ab jetzt liegt auf dem Desktop das grüne Symbol <b>Speditions-Anfragen</b>, damit starten Sie es künftig.
-      <div class="note">Erscheint ein blaues Fenster „Der Computer wurde durch Windows geschützt“: auf <b>Weitere Informationen</b> und dann <b>Trotzdem ausführen</b> klicken. Fragt Windows, ob die Datei ausgeführt werden soll: <b>Ausführen</b>.</div></li>
-    <li><b>Einstellungen ausfüllen</b> (oben rechts im Tool):
+    <li><b>ZIP-Datei freigeben.</b> Mit der rechten Maustaste auf <b>Speditions-Anfragen.zip</b> klicken und <b>Eigenschaften</b> wählen. Unten bei „Sicherheit“ den Haken bei <b>Zulassen</b> setzen und <b>OK</b> klicken.
+      <div class="shot">
+        <div class="win">
+          <div class="tb"><span>Eigenschaften von Speditions-Anfragen</span><span>✕</span></div>
+          <div class="tabs"><span class="on">Allgemein</span><span>Sicherheit</span><span>Details</span><span>Vorgängerversionen</span></div>
+          <div class="bd">
+            <div class="row dim"><span>Typ:</span><span>ZIP-komprimierter Ordner</span></div>
+            <div class="row dim"><span>Attribute:</span><span><span class="cb"></span>Schreibgeschützt</span></div>
+            <div class="row"><span class="k">Sicherheit:</span><span>Die Datei stammt von einem anderen Computer. Der Zugriff wurde aus Sicherheitsgründen eventuell blockiert.<br><span class="hl" style="display:inline-block;margin-top:6px;padding:1px 4px"><span class="cb on"></span>Zulassen<span class="mk">1</span></span></span></div>
+            <div class="wbs"><span class="wb pri hl">OK<span class="mk">2</span></span><span class="wb">Abbrechen</span><span class="wb">Übernehmen</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="note">Steht dort kein „Zulassen“, ist die Datei schon freigegeben. Einfach mit Schritt 2 weitermachen.</div></li>
+
+    <li><b>Entpacken.</b> Wieder mit der rechten Maustaste auf die ZIP-Datei klicken, <b>Alle extrahieren …</b> wählen und im nächsten Fenster <b>Extrahieren</b> klicken.
+      <div class="shot">
+        <div class="menu">
+          <div>Öffnen</div>
+          <div class="hl" style="background:#e8eef7">Alle extrahieren …<span class="mk">1</span></div>
+          <div class="sep"></div>
+          <div class="dim">Eigenschaften</div>
+        </div>
+      </div>
+      Danach öffnet sich der neue Ordner <b>Speditions-Anfragen</b>.</li>
+
+    <li><b>Starten.</b> Im Ordner <b>Speditions-Anfragen starten</b> doppelklicken. Kurz erscheint ein schwarzes Fenster, dann öffnet sich das Tool im Browser.
+      <div class="shot">
+        <div class="win files">
+          <div class="tb"><span>Speditions-Anfragen</span><span>✕</span></div>
+          <div class="bd">
+            <div><span class="ic dir"></span>app</div>
+            <div><span class="ic doc"></span>Anleitung</div>
+            <div class="hl" style="background:#e8eef7"><span class="ic run"></span><b>Speditions-Anfragen starten</b><span class="mk">2×</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="note">Erscheint dieses blaue Fenster: auf <b>Weitere Informationen</b> klicken, dann auf <b>Trotzdem ausführen</b>.
+        <div class="shot">
+          <div class="ss">
+            <div class="t">Der Computer wurde durch Windows geschützt</div>
+            <div>Von Microsoft Defender SmartScreen wurde der Start einer unbekannten App verhindert. Die Ausführung dieser App stellt u. U. ein Risiko für den PC dar.</div>
+            <div style="margin-top:8px"><span class="hl"><a>Weitere Informationen</a><span class="mk">1</span></span></div>
+            <div class="wbs"><span class="wb hl">Trotzdem ausführen<span class="mk">2</span></span><span class="wb">Nicht ausführen</span></div>
+          </div>
+        </div>
+        Fragt Windows stattdessen „Möchten Sie diese Datei ausführen?“: <b>Ausführen</b>.</div></li>
+
+    <li><b>Dem Tool folgen.</b> Beim ersten Start führt Sie das Tool selbst durch drei kurze Schritte und prüft jeden davon:
+      <div class="pills"><span><i>1</i>Ihre Angaben</span><span><i>2</i>E-Mail-Versand</span><span><i>3</i>Claude</span></div>
       <ul>
-        <li><b>Signatur</b> vervollständigen, vor allem Telefon und E-Mail. Sie steht unter jeder Anfrage.</li>
-        <li><b>Ihre E-Mail-Adresse</b> eintragen.</li>
-        <li><b>Mailversand</b> wählen: <b>Outlook-Programm</b>, wenn Sie Outlook auf diesem Laptop benutzen. Sonst <b>Microsoft 365</b> und einmal <span class="btn">Mit Microsoft anmelden</span>.</li>
-        <li><span class="btn">Testmail an mich senden</span> klicken und im Posteingang nachsehen, ob sie angekommen ist.</li>
-        <li><span class="btn">Verbindung zu Claude testen</span> klicken. Steht dort, Claude sei nicht angemeldet: Windows-Taste drücken, <span class="key">cmd</span> eingeben, <span class="key">Enter</span>, dann <span class="key">claude</span> eingeben, <span class="key">Enter</span>, anmelden und das schwarze Fenster schließen.</li>
-      </ul></li>
+        <li><b>Ihre Angaben:</b> E-Mail-Adresse und Telefonnummer eintragen. Sie stehen unter jeder Anfrage.</li>
+        <li><b>E-Mail-Versand:</b> <span class="btn">Testmail an mich senden</span> klicken. Fragt Outlook, ob ein Programm in Ihrem Namen senden darf: <b>Zulassen</b>.</li>
+        <li><b>Claude:</b> Das Tool sieht selbst nach. Ist Claude noch nicht angemeldet, <span class="btn">Bei Claude anmelden</span> klicken und sich im Browser anmelden.</li>
+      </ul>
+      Danach liegt auf dem Desktop das grüne Symbol <b>Speditions-Anfragen</b>. Damit starten Sie das Tool ab jetzt.
+      <div class="note">Den Ordner „Speditions-Anfragen“ bitte nicht löschen, darin steckt das Programm. Die ZIP-Datei dürfen Sie löschen.</div></li>
   </ol>
 
   <h2>Eine Anfrage stellen</h2>
@@ -53,8 +134,7 @@
     <li>Claude sucht jetzt etwa <b>10 bis 20 Minuten</b> im Internet und prüft die Kontaktdaten auf den Webseiten der Firmen. Sie können währenddessen etwas anderes machen oder das Fenster schließen, die Suche läuft weiter.</li>
     <li>Danach sehen Sie die <b>Liste der Speditionen</b> mit Telefon und E-Mail und darunter die fertige <b>Anfrage-Mail</b>. Hat eine Postleitzahl nicht zum Ort gepasst, korrigiert Claude sie und sagt es Ihnen im gelben Kasten oben.</li>
     <li><b>Firmen anklicken</b>, die Sie anschreiben möchten. Die Mail können Sie direkt im Textfeld ändern, oder Sie schreiben unter <b>Mit Claude ändern</b>, was anders sein soll, zum Beispiel „bitte kürzer“ oder „nach einem Festpreis pro Ladung fragen“.</li>
-    <li><span class="btn">Anfrage senden</span> klicken, die Liste prüfen und <span class="btn">Jetzt senden</span>. Jede Firma bekommt eine eigene Mail. Die Mails stehen danach in Outlook unter „Gesendete Elemente“, die Antworten kommen ganz normal in Ihr Postfach.
-      <div class="note">Fragt Outlook, ob ein Programm E-Mails in Ihrem Namen senden darf: <b>Zulassen</b> wählen.</div></li>
+    <li><span class="btn">Anfrage senden</span> klicken, die Liste prüfen und <span class="btn">Jetzt senden</span>. Jede Firma bekommt eine eigene Mail. Die Mails stehen danach in Outlook unter „Gesendete Elemente“, die Antworten kommen ganz normal in Ihr Postfach.</li>
   </ol>
 
   <h2>Gut zu wissen</h2>
@@ -64,7 +144,8 @@
     <li>Firmen <b>ohne E-Mail</b> stehen unten in der Liste, mit Telefonnummer.</li>
     <li>Bereits angeschriebene Firmen bekommen ein grünes Häkchen, damit niemand zweimal dieselbe Anfrage bekommt.</li>
     <li><b>Neue Versionen</b> kommen von selbst: Das Tool sieht bei jedem Start nach und spielt sie in ein paar Sekunden ein. Danach steht oben ein grüner Hinweis, was neu ist. Ihre Aufträge und Einstellungen bleiben dabei erhalten.</li>
-    <li>Ihre Aufträge liegen im Ordner <b>Dokumente › Speditions-Tool</b>.</li>
+    <li>Die Einrichtung können Sie jederzeit unter <b>Einstellungen</b> noch einmal Schritt für Schritt durchgehen.</li>
+    <li>Ihre Aufträge liegen im Ordner <b>Dokumente › Speditions-Tool</b>. Diese Anleitung finden Sie auch im Tool, ganz unten unter <b>Anleitung</b>.</li>
     <li>Die Suche nutzt Ihr Claude-Abo. Ist das Kontingent gerade aufgebraucht, sagt das Tool Bescheid. Dann einfach später noch einmal suchen.</li>
   </ul></div>
 

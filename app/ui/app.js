@@ -135,6 +135,10 @@ function defaults(s) {
     msClientId: s.msClientId || '',
     wunschAn: s.wunschAn || '',
     eingerichtet: !!s.eingerichtet,
+    // guided setup: '' = not decided yet, 'offen' = not finished, 'fertig' = finished
+    einrichtung: s.einrichtung === 'offen' || s.einrichtung === 'fertig' ? s.einrichtung : '',
+    testmailOk: s.testmailOk || '',
+    claudeOk: s.claudeOk || '',
   };
 }
 async function saveSettings() { await api('/api/settings', S.settings); }
@@ -216,6 +220,7 @@ async function route() {
   try {
     if (parts[0] === 'neu') return renderForm(null);
     if (parts[0] === 'einstellungen') return await renderSettings();
+    if (parts[0] === 'einrichtung') return await renderSetup(Number(parts[1]) || 0);
     if (parts[0] === 'auftrag' && parts[1]) {
       const job = await loadJob(decodeURIComponent(parts[1]));
       if (!job) { location.hash = '#/'; return; }
@@ -334,6 +339,405 @@ function openWunsch(vorlage) {
   };
 }
 
+/* ---------- Geführte Einrichtung ---------- */
+const WZ_SCHRITTE = ['Ihre Angaben', 'E-Mail-Versand', 'Claude'];
+
+// Reads or sets a line like "Telefon: 0911 123456" in the signature. An empty value removes the line.
+function sigWert(sig, label) {
+  const m = String(sig || '').match(new RegExp('^[ \\t]*' + label + '[ \\t]*:[ \\t]*(.*)$', 'im'));
+  return m ? m[1].trim() : '';
+}
+function sigSetzen(sig, label, wert) {
+  const lines = String(sig || '').replace(/\r/g, '').split('\n');
+  const re = new RegExp('^[ \\t]*' + label + '[ \\t]*:', 'i');
+  const i = lines.findIndex((l) => re.test(l));
+  wert = String(wert || '').trim();
+  if (!wert) {
+    if (i >= 0) lines.splice(i, 1);
+    return lines.join('\n');
+  }
+  const zeile = label + ': ' + wert;
+  if (i >= 0) { lines[i] = zeile; return lines.join('\n'); }
+  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+  const j = label === 'Telefon' ? lines.findIndex((l) => /^[ \t]*E-Mail[ \t]*:/i.test(l)) : -1;
+  if (j >= 0) lines.splice(j, 0, zeile); else lines.push(zeile);
+  return lines.join('\n');
+}
+function wzErledigt(k) {
+  const s = S.settings;
+  if (k === 1) return emailOk(s.email) && sigOk();
+  if (k === 2) return !!s.testmailOk;
+  if (k === 3) return !!s.claudeOk;
+  return false;
+}
+function wzErsterOffen() {
+  for (let k = 1; k <= 3; k++) if (!wzErledigt(k)) return k;
+  return 4;
+}
+function wzGeheZu(k) { location.hash = '#/einrichtung/' + k; }
+
+async function renderSetup(n) {
+  const st = await api('/api/status');
+  S.status = st;
+  const s = S.settings;
+  if (s.einrichtung !== 'fertig' && s.einrichtung !== 'offen') { s.einrichtung = 'offen'; saveSettings().catch(() => {}); }
+  const erster = wzErsterOffen();
+  if (!n || (n > erster && !(n === 4 && s.einrichtung === 'fertig'))) n = erster;
+  const kopf = n === 4 ? '' : `<ol class="wz-steps">${WZ_SCHRITTE.map((t, i) => {
+    const k = i + 1;
+    const fertig = wzErledigt(k);
+    const cls = k === n ? 'cur' : fertig ? 'done' : '';
+    const darf = k === n || fertig || k <= erster;
+    return `<li class="${cls}"><button type="button" data-wz="${k}"${darf ? '' : ' disabled'}><span class="step">${fertig && k !== n ? '✓' : k}</span>${esc(t)}</button></li>`;
+  }).join('')}</ol>`;
+  main.innerHTML = `
+    <div class="wz">
+      <h1>Einrichtung</h1>
+      ${n === 4 ? '' : '<p class="muted">Drei kurze Schritte. Das Tool prüft jeden Schritt selbst und sagt Ihnen, was zu tun ist.</p>'}
+      ${kopf}
+      <section class="card" id="wzBody"></section>
+      ${n === 4 ? '' : '<p class="small"><button type="button" class="linkbtn" id="wzSpaeter">Später einrichten</button></p>'}
+    </div>`;
+  const box = byId('wzBody');
+  if (n === 1) wzAngaben(box);
+  else if (n === 2) wzMail(box);
+  else if (n === 3) wzClaude(box);
+  else wzFertig(box);
+  main.querySelectorAll('[data-wz]').forEach((b) => { b.onclick = () => wzGeheZu(b.dataset.wz); });
+  const sp = byId('wzSpaeter');
+  if (sp) sp.onclick = () => { sessionStorage.setItem('einrichtungSpaeter', '1'); location.hash = '#/'; };
+}
+
+function wzAngaben(box) {
+  const s = S.settings;
+  const vorlage = /Vorname Nachname/.test(s.signatur) || String(s.signatur || '').trim().length < 5;
+  const mailVorher = s.email;
+  const mail0 = s.email || sigWert(s.signatur, 'E-Mail');
+  const tel0 = sigWert(s.signatur, 'Telefon');
+  let sig = sigSetzen(sigSetzen(s.signatur, 'Telefon', tel0), 'E-Mail', mail0);
+  box.innerHTML = `
+    <h2><span class="step">1</span>Ihre Angaben</h2>
+    <p>Diese Angaben stehen unter jeder Anfrage, damit die Speditionen Sie erreichen.</p>
+    <label>Ihre E-Mail-Adresse<input id="wzMail" type="email" value="${esc(mail0)}" placeholder="vorname.nachname@firma.de" autocomplete="email"></label>
+    <label>Ihre Telefonnummer <span class="hint">(für Rückfragen, darf auch leer bleiben)</span><input id="wzTel" type="text" value="${esc(tel0)}" placeholder="z. B. 0911 123456" autocomplete="tel"></label>
+    <div class="sig"><span class="lbl">So steht es unter jeder Anfrage:</span><pre id="wzSigPrev"></pre></div>
+    <p class="small${vorlage ? ' hidden' : ''}" id="wzSigLinkP"><button type="button" class="linkbtn" id="wzSigLink">Name oder Firma ändern</button></p>
+    <label id="wzSigBox"${vorlage ? '' : ' class="hidden"'}>Signatur <span class="hint">(${vorlage ? 'bitte Ihren Namen und Ihre Firma eintragen' : 'hier können Sie alles ändern'})</span><textarea id="wzSig" rows="6"></textarea></label>
+    <div id="wzErr" class="formerr"></div>
+    <div class="actions"><button class="btn primary big" id="wzWeiter">Weiter</button></div>`;
+  const mail = byId('wzMail');
+  const tel = byId('wzTel');
+  const ta = byId('wzSig');
+  const zeigen = () => {
+    byId('wzSigPrev').textContent = sig.trim() || '(noch leer)';
+    if (document.activeElement !== ta) ta.value = sig;
+  };
+  const sigAuf = () => { byId('wzSigBox').classList.remove('hidden'); byId('wzSigLinkP').classList.add('hidden'); };
+  zeigen();
+  let t = null;
+  const merken = () => {
+    s.signatur = sig;
+    s.email = mail.value.trim();
+    clearTimeout(t);
+    t = setTimeout(() => { t = null; saveSettings().catch(() => {}); }, 500);
+  };
+  onLeave(() => { if (t) { clearTimeout(t); saveSettings().catch(() => {}); } });
+  mail.addEventListener('input', () => {
+    mail.classList.remove('bad');
+    sig = sigSetzen(sig, 'E-Mail', mail.value.trim());
+    zeigen();
+    merken();
+  });
+  tel.addEventListener('input', () => { sig = sigSetzen(sig, 'Telefon', tel.value); zeigen(); merken(); });
+  ta.addEventListener('input', () => {
+    sig = ta.value;
+    tel.value = sigWert(sig, 'Telefon');
+    zeigen();
+    merken();
+  });
+  byId('wzSigLink').onclick = () => { sigAuf(); ta.focus(); };
+  byId('wzWeiter').onclick = async () => {
+    const err = byId('wzErr');
+    err.textContent = '';
+    s.email = mail.value.trim();
+    s.signatur = sig;
+    if (!emailOk(s.email)) {
+      err.textContent = 'Bitte Ihre E-Mail-Adresse eintragen, zum Beispiel vorname.nachname@firma.de.';
+      mail.classList.add('bad');
+      mail.focus();
+      return;
+    }
+    if (!sigOk()) {
+      sigAuf();
+      err.textContent = /Vorname Nachname/.test(sig)
+        ? 'Bitte in der Signatur Ihren Namen und Ihre Firma eintragen.'
+        : 'In der Signatur steht noch eine Zeile mit Doppelpunkt, aber ohne Angabe dahinter. Bitte ausfüllen oder die Zeile löschen.';
+      ta.focus();
+      return;
+    }
+    if (s.email !== mailVorher) s.testmailOk = '';
+    clearTimeout(t);
+    t = null;
+    try { await saveSettings(); } catch (e) { err.textContent = 'Speichern hat nicht geklappt: ' + e.message; return; }
+    wzGeheZu(2);
+  };
+  if (!mail.value) mail.focus();
+}
+
+function wzMail(box) {
+  const st = S.status || {};
+  const s = S.settings;
+  const o = st.outlook || {};
+  const ms = st.microsoft || {};
+  const outlookDa = !!(st.windows && o.klassisch);
+  let weg = s.mailWeg === 'outlook' || s.mailWeg === 'microsoft' ? s.mailWeg : (st.mailWeg === 'outlook' ? 'outlook' : 'microsoft');
+  if (weg === 'outlook' && st.windows && !o.klassisch) weg = 'microsoft';
+  if (s.mailWeg !== weg) { s.mailWeg = weg; s.testmailOk = ''; saveSettings().catch(() => {}); }
+  const bereit = weg === 'outlook' || ms.verbunden || st.probe;
+  const andererWeg = weg === 'outlook'
+    ? 'Lieber über Ihr Microsoft-Konto im Browser senden'
+    : (outlookDa ? 'Lieber das Outlook-Programm auf diesem Laptop nutzen' : '');
+  box.innerHTML = `
+    <h2><span class="step">2</span>E-Mail-Versand</h2>
+    ${st.probe ? '<div class="notice info"><b>Probebetrieb:</b> Die Testmail wird nur als Datei abgelegt, nicht gesendet.</div>' : ''}
+    ${weg === 'outlook' ? `
+      <p>Ihre Anfragen gehen über <b>Outlook auf diesem Laptop</b>, mit Ihrer gewohnten Absenderadresse. Sie stehen danach in Outlook unter „Gesendete Elemente“, Antworten kommen wie immer in Ihr Postfach.</p>
+      ${o.klassisch && !o.profil ? '<div class="notice warn">Outlook ist installiert, aber noch nicht eingerichtet. Bitte Outlook einmal öffnen und Ihr Postfach einrichten. Oder unten den Weg über Ihr Microsoft-Konto wählen.</div>' : ''}
+      ${o.neuesOutlook ? '<div class="notice warn">Sie nutzen das neue Outlook. Damit klappt der Versand aus dem Tool oft nicht. Falls die Testmail nicht ankommt, unten den Weg über Ihr Microsoft-Konto wählen.</div>' : ''}` : `
+      <p>Ihre Anfragen gehen über <b>Ihr Microsoft-Konto</b>, also aus demselben Postfach wie in Outlook. Sie stehen danach unter „Gesendete Elemente“, Antworten kommen wie immer in Ihr Postfach.</p>
+      <div id="wzMs"></div>`}
+    <div id="wzTestBox"${bereit ? '' : ' class="hidden"'}>
+      <p>Jetzt einmal ausprobieren: Das Tool schickt eine kurze Testmail an <b>${esc(s.email)}</b>.</p>
+      <div class="actions"><button class="btn primary big" id="wzTest">Testmail an mich senden</button></div>
+      ${weg === 'outlook' ? '<p class="small muted">Outlook öffnet sich dabei vielleicht kurz. Fragt Outlook, ob ein Programm in Ihrem Namen E-Mails senden darf: „Zulassen“ klicken.</p>' : ''}
+    </div>
+    <div id="wzMailRes"></div>
+    ${andererWeg ? `<p class="small"><button type="button" class="linkbtn" id="wzWeg">${esc(andererWeg)}</button></p>` : ''}
+    <div class="actions wz-nav"><button type="button" class="btn ghost" data-wz="1">&larr; Zurück</button></div>`;
+
+  const res = byId('wzMailRes');
+  const gut = (r) => {
+    const probe = r ? r.weg === 'probe' : st.probe;
+    res.innerHTML = `<div class="notice ok"><b>✓ ${r ? (probe ? 'Die Testmail wurde als Datei abgelegt.' : 'Die Testmail ist unterwegs.') : 'Die Testmail hat geklappt.'}</b> ${r && !probe ? 'Sie kommt in ein bis zwei Minuten in Ihrem Posteingang an.' : ''}<div class="actions"><button class="btn primary big" id="wzWeiter">Weiter</button></div></div>`;
+    byId('wzWeiter').onclick = () => wzGeheZu(3);
+  };
+  if (s.testmailOk && bereit) gut(null);
+
+  const msBox = byId('wzMs');
+  if (msBox) {
+    if (ms.verbunden) msBox.innerHTML = `<div class="notice ok"><b>✓ Bei Microsoft angemeldet${ms.konto ? ' als ' + esc(ms.konto) : ''}.</b></div>`;
+    else {
+      msBox.innerHTML = `
+        <p>Dafür melden Sie sich einmal bei Microsoft an:</p>
+        <div class="actions"><button class="btn primary big" id="wzMsLogin">Mit Microsoft anmelden</button></div>
+        <p class="small muted">Es öffnet sich ein neues Fenster. Dort Ihre Firmen-E-Mail-Adresse wählen und anmelden. Fragt Microsoft nach Berechtigungen: „Akzeptieren“ klicken.</p>
+        <div id="wzMsWait"></div>`;
+      byId('wzMsLogin').onclick = async () => {
+        const btn = byId('wzMsLogin');
+        let r;
+        try { r = await api('/api/microsoft/login', {}); } catch (e) { toast(e.message, true); return; }
+        const win = window.open(r.url, '_blank');
+        btn.disabled = true;
+        btn.textContent = 'Warte auf die Anmeldung …';
+        byId('wzMsWait').innerHTML = `
+          <p class="small">${win ? 'Kein neues Fenster zu sehen?' : 'Das Fenster hat sich nicht geöffnet.'} <a href="${esc(r.url)}" target="_blank" rel="noopener">Anmeldeseite hier öffnen</a></p>
+          <div class="notice warn small">Zeigt Microsoft „Genehmigung erforderlich“ oder spricht von einem Administrator? Dann muss Ihre Firmen-IT das erst freigeben. ${outlookDa ? 'Bis dahin bitte unten das Outlook-Programm wählen.' : 'Bitte dann Alex Bescheid geben.'}</div>`;
+        const started = Date.now();
+        const iv = setInterval(async () => {
+          if (Date.now() - started > 10 * 60 * 1000) { clearInterval(iv); btn.disabled = false; btn.textContent = 'Mit Microsoft anmelden'; return; }
+          try {
+            const st2 = await api('/api/status');
+            if (st2.microsoft && st2.microsoft.verbunden) {
+              clearInterval(iv);
+              s.mailWeg = 'microsoft';
+              s.testmailOk = '';
+              await saveSettings().catch(() => {});
+              route();
+            }
+          } catch (e) { /* weiter warten */ }
+        }, 3000);
+        onLeave(() => clearInterval(iv));
+      };
+    }
+  }
+
+  const btnT = byId('wzTest');
+  btnT.onclick = async () => {
+    btnT.disabled = true;
+    res.innerHTML = `<p class="muted"><span class="spin sm"></span>Wird gesendet …${weg === 'outlook' ? ' Muss Outlook erst starten, dauert es bis zu einer Minute.' : ''}</p>`;
+    try {
+      const r = await api('/api/mail/send', { to: s.email, subject: 'Testmail aus dem Speditions-Tool', body: 'Diese Testmail zeigt, dass der Versand aus dem Speditions-Tool funktioniert.\n\n' + String(s.signatur || '').trim() + '\n' });
+      if (!r.ok) throw new Error(r.fehler);
+      s.testmailOk = nowIso();
+      await saveSettings().catch(() => {});
+      if (byId('wzMailRes') === res) { btnT.disabled = false; gut(r); }
+    } catch (e) {
+      if (byId('wzMailRes') !== res) return;
+      btnT.disabled = false;
+      const text = mailError(e.message).replace(/ in den Einstellungen/g, '');
+      res.innerHTML = `<div class="notice err"><b>Das hat nicht geklappt.</b> ${esc(text)}<div class="actions"><button class="btn" id="wzHilfe2">Alex Bescheid geben</button></div></div>`;
+      byId('wzHilfe2').onclick = () => openWunsch('Bei der Einrichtung hat die Testmail nicht geklappt (' + wegName(weg) + '). Meldung: ' + text);
+    }
+  };
+  const wegBtn = byId('wzWeg');
+  if (wegBtn) {
+    wegBtn.onclick = async () => {
+      s.mailWeg = weg === 'outlook' ? 'microsoft' : 'outlook';
+      s.testmailOk = '';
+      await saveSettings().catch(() => {});
+      route();
+    };
+  }
+}
+
+// Asks Claude for a one-word answer. Gives { ok, fehler }, or { abgebrochen } when the page was left.
+function claudeTesten(model) {
+  return new Promise((resolve) => {
+    api('/api/claude/start', { kind: 'test', prompt: 'Antworte nur mit dem Wort OK.', model }).then((r) => {
+      const live = { searches: 0, fetches: 0, steps: [], result: null };
+      let fertig = false;
+      const w = watchTask(r.task, {
+        onLines: (lines) => lines.forEach((l) => parseEvent(l, live)),
+        onDone: (pr) => {
+          fertig = true;
+          const res = live.result;
+          if (res && !res.is_error && /ok/i.test(String(res.result || ''))) resolve({ ok: true });
+          else resolve({ ok: false, fehler: `${(res && res.result) || ''} ${pr.stderr || ''}`.trim() });
+        },
+      });
+      onLeave(() => { if (!fertig) { w.stop(); resolve({ ok: false, abgebrochen: true }); } });
+    }, (e) => resolve({ ok: false, fehler: e.message }));
+  });
+}
+function claudeFehlerArt(t) {
+  t = String(t || '');
+  if (/CLAUDE_NICHT_GEFUNDEN/.test(t)) return 'fehlt';
+  if (/authenticat|not logged in|log ?in|OAuth|API key|401|unauthori/i.test(t)) return 'anmelden';
+  if (/usage limit|rate limit|limit reached|limit will reset|quota|429|overloaded|529/i.test(t)) return 'kontingent';
+  if (/model/i.test(t) && /not (found|available|supported)|invalid|access|permission/i.test(t)) return 'modell';
+  return 'sonst';
+}
+
+function wzClaude(box) {
+  box.innerHTML = `
+    <h2><span class="step">3</span>Claude</h2>
+    <p>Claude sucht für Sie die Speditionen und schreibt die Anfrage. Das Tool prüft jetzt, ob Claude auf diesem Laptop bereit ist.</p>
+    <div id="wzClaude"></div>
+    <div class="actions wz-nav"><button type="button" class="btn ghost" data-wz="2">&larr; Zurück</button></div>`;
+  wzClaudePruefen();
+}
+function wzClaudeZeigen(html) {
+  const b = byId('wzClaude');
+  if (!b) return false;
+  b.innerHTML = html;
+  const again = byId('wzCAgain');
+  if (again) again.onclick = () => wzClaudePruefen();
+  const trotzdem = byId('wzTrotzdem');
+  if (trotzdem) trotzdem.onclick = async () => { S.settings.einrichtung = 'fertig'; await saveSettings().catch(() => {}); wzGeheZu(4); };
+  return true;
+}
+function wzWarte(text) { wzClaudeZeigen(`<p class="muted"><span class="spin sm"></span>${esc(text)}</p>`); }
+const WZ_TROTZDEM = '<p class="small"><button type="button" class="linkbtn" id="wzTrotzdem">Trotzdem abschließen und später noch einmal prüfen</button></p>';
+
+async function wzClaudePruefen() {
+  wzWarte('Es wird nachgesehen, ob Claude angemeldet ist …');
+  let a = { gefunden: true, angemeldet: null };
+  try { a = await api('/api/claude/anmeldung'); } catch (e) { /* dann direkt fragen */ }
+  if (!byId('wzClaude')) return;
+  if (!a.gefunden) return wzClaudeFehlt();
+  if (a.angemeldet === false) return wzClaudeLogin();
+  wzWarte('Claude wird kurz gefragt. Das dauert etwa 10 bis 30 Sekunden …');
+  let r = await claudeTesten(S.settings.modell || 'opus');
+  if (r.abgebrochen || !byId('wzClaude')) return;
+  // The subscription does not include the chosen model: switch to Sonnet by itself and ask again.
+  if (!r.ok && claudeFehlerArt(r.fehler) === 'modell' && S.settings.modell !== 'sonnet') {
+    S.settings.modell = 'sonnet';
+    await saveSettings().catch(() => {});
+    wzWarte('Claude wird noch einmal mit dem Modell Sonnet gefragt …');
+    r = await claudeTesten('sonnet');
+    if (r.abgebrochen || !byId('wzClaude')) return;
+  }
+  if (r.ok) return wzClaudeOk(a, false);
+  const art = claudeFehlerArt(r.fehler);
+  if (art === 'anmelden') return wzClaudeLogin();
+  if (art === 'kontingent') return wzClaudeOk(a, true);
+  if (art === 'fehlt') return wzClaudeFehlt();
+  return wzClaudeFehler(r.fehler);
+}
+async function wzClaudeOk(a, kontingent) {
+  S.settings.claudeOk = nowIso();
+  await saveSettings().catch(() => {});
+  const konto = a && a.konto ? ' Angemeldet als ' + esc(a.konto) + '.' : '';
+  const ok = wzClaudeZeigen(`<div class="notice ok"><b>✓ ${kontingent ? 'Claude ist angemeldet.' : 'Claude ist bereit.'}</b>${konto}${kontingent ? ' Ihr Claude-Kontingent ist nur gerade aufgebraucht. Es füllt sich nach einigen Stunden wieder auf, dann können Sie suchen.' : ''}<div class="actions"><button class="btn primary big" id="wzAbschluss">Einrichtung abschließen</button></div></div>`);
+  if (ok) byId('wzAbschluss').onclick = async () => { S.settings.einrichtung = 'fertig'; await saveSettings().catch(() => {}); wzGeheZu(4); };
+}
+function wzClaudeFehlt() {
+  const ok = wzClaudeZeigen(`<div class="notice err"><b>Claude Code ist auf diesem Laptop nicht zu finden.</b> Ohne Claude Code kann das Tool keine Speditionen suchen. Bitte Alex Bescheid geben, er hilft beim Installieren.<div class="actions"><button class="btn" id="wzCHilfe">Alex Bescheid geben</button><button class="btn" id="wzCAgain">Noch einmal prüfen</button></div></div>${WZ_TROTZDEM}`);
+  if (ok) byId('wzCHilfe').onclick = () => openWunsch('Bei der Einrichtung wurde Claude Code auf meinem Laptop nicht gefunden.');
+}
+function wzClaudeFehler(fehler) {
+  const t = explainError(fehler);
+  const zusatz = t === 'Die Suche ist fehlgeschlagen.' ? '' : ' ' + esc(t);
+  const detail = String(fehler || '').replace(/\s+/g, ' ').trim().slice(0, 240);
+  const ok = wzClaudeZeigen(`<div class="notice err"><b>Claude hat nicht geantwortet.</b>${zusatz}${detail ? `<div class="small mono" style="margin-top:.4rem">${esc(detail)}</div>` : ''}<div class="actions"><button class="btn" id="wzCAgain">Noch einmal prüfen</button><button class="btn" id="wzCHilfe">Alex Bescheid geben</button></div></div>${WZ_TROTZDEM}`);
+  if (ok) byId('wzCHilfe').onclick = () => openWunsch('Bei der Einrichtung hat Claude nicht geantwortet. Meldung: ' + (detail || t));
+}
+function wzClaudeLogin() {
+  const win = !!(S.status || {}).windows;
+  const ok = wzClaudeZeigen(`
+    <div class="notice warn"><b>Claude ist auf diesem Laptop noch nicht angemeldet.</b> Das machen Sie einmal, es dauert etwa eine Minute.</div>
+    ${win ? `
+      <div class="actions"><button class="btn primary big" id="wzCLogin">Bei Claude anmelden</button></div>
+      <p class="small muted">Es öffnet sich ein schwarzes Fenster und gleich danach die Anmeldeseite von Claude im Browser. Dort mit Ihrem Claude-Konto anmelden und „Autorisieren“ klicken. Das schwarze Fenster schließt sich danach von selbst, und hier geht es automatisch weiter.</p>`
+    : '<p>Bitte ein Terminal öffnen, <code>claude auth login</code> eingeben und sich anmelden. Danach hier auf „Noch einmal prüfen“ klicken.</p>'}
+    <div id="wzCState"></div>
+    <div class="actions"><button class="btn" id="wzCAgain">Noch einmal prüfen</button><button class="btn ghost" id="wzCHilfe">Alex Bescheid geben</button></div>`);
+  if (!ok) return;
+  byId('wzCHilfe').onclick = () => openWunsch('Bei der Einrichtung klappt die Anmeldung bei Claude nicht.');
+  const btn = byId('wzCLogin');
+  if (!btn) return;
+  btn.onclick = async () => {
+    const state = byId('wzCState');
+    btn.disabled = true;
+    try { await api('/api/claude/anmelden', {}); } catch (e) {
+      btn.disabled = false;
+      const text = /CLAUDE_NICHT_GEFUNDEN/.test(e.message) ? explainError(e.message) : 'Das Anmeldefenster ließ sich nicht öffnen. Bitte Alex Bescheid geben.';
+      state.innerHTML = `<div class="notice err">${esc(text)}</div>`;
+      return;
+    }
+    state.innerHTML = '<p class="muted"><span class="spin sm"></span>Warte auf Ihre Anmeldung bei Claude …</p><p class="small muted">Kein schwarzes Fenster zu sehen? Unten in der Taskleiste nachsehen.</p>';
+    const started = Date.now();
+    let timer = null;
+    const tick = async () => {
+      if (byId('wzCState') !== state) return;
+      if (Date.now() - started > 10 * 60 * 1000) {
+        btn.disabled = false;
+        state.innerHTML = '<p class="small">Die Anmeldung hat zu lange gedauert. Bitte noch einmal auf „Bei Claude anmelden“ klicken.</p>';
+        return;
+      }
+      let a = null;
+      try { a = await api('/api/claude/anmeldung'); } catch (e) { /* weiter warten */ }
+      if (byId('wzCState') !== state) return;
+      if (a && a.angemeldet) { wzClaudePruefen(); return; }
+      timer = setTimeout(tick, 4000);
+    };
+    timer = setTimeout(tick, 5000);
+    onLeave(() => clearTimeout(timer));
+  };
+}
+
+function wzFertig(box) {
+  const s = S.settings;
+  if (s.einrichtung !== 'fertig') { s.einrichtung = 'fertig'; saveSettings().catch(() => {}); }
+  const win = !!(S.status || {}).windows;
+  box.innerHTML = `
+    <h2>${s.claudeOk ? '✓ Alles eingerichtet' : 'Eingerichtet, nur Claude fehlt noch'}</h2>
+    ${s.claudeOk ? '' : '<p>Claude hat bei der Prüfung noch nicht geantwortet. Unter <a href="#/einrichtung/3">Einrichtung, Schritt 3</a> können Sie das jederzeit noch einmal prüfen.</p>'}
+    ${win ? '<p>Ab jetzt starten Sie das Tool über das grüne Symbol <b>„Speditions-Anfragen“</b> auf dem Desktop.</p>' : ''}
+    <p>Zum Ausprobieren gibt es unter <a href="#/einstellungen">Einstellungen</a> den <b>Testmodus</b>: Dann gehen alle Anfragen nur an Sie selbst.</p>
+    <div class="actions"><a class="btn primary big" href="#/neu">Erste Anfrage stellen</a><a class="btn big" href="#/">Zur Startseite</a></div>`;
+}
+
 /* ---------- Startseite ---------- */
 function setupIssues() {
   const out = [];
@@ -361,9 +765,11 @@ async function renderStart() {
   S.status = st;
   const jobs = (list.jobs || []).sort((a, b) => String(b.geaendert || b.erstellt).localeCompare(String(a.geaendert || a.erstellt)));
   const issues = setupIssues();
+  const offen = S.settings.einrichtung !== 'fertig';
   main.innerHTML = `
     ${updateNoticeHtml(st.update)}
-    ${issues.length ? `<div class="notice warn"><b>Bitte einmal einrichten:</b> ${issues.map(esc).join(' · ')}.<div class="actions"><a class="btn" href="#/einstellungen">Zu den Einstellungen</a></div></div>` : ''}
+    ${offen ? '<div class="notice warn"><b>Die Einrichtung ist noch nicht fertig.</b> Sie dauert nur ein paar Minuten, das Tool führt Sie Schritt für Schritt.<div class="actions"><a class="btn primary" href="#/einrichtung">Einrichtung fortsetzen</a></div></div>'
+    : issues.length ? `<div class="notice warn"><b>Bitte einmal einrichten:</b> ${issues.map(esc).join(' · ')}.<div class="actions"><a class="btn" href="#/einstellungen">Zu den Einstellungen</a></div></div>` : ''}
     <div class="hero">
       <div>
         <h1>Speditions-Anfragen</h1>
@@ -1113,6 +1519,7 @@ async function renderSettings() {
     <a class="back" href="#/">&larr; Zurück</a>
     <h1>Einstellungen</h1>
     <p class="muted" style="margin-bottom:1rem">Änderungen werden sofort gespeichert. <span id="saved" class="small"></span></p>
+    <p class="small" style="margin-top:-.4rem"><a href="#/einrichtung/1">Einrichtung noch einmal Schritt für Schritt durchgehen</a></p>
     ${st.probe ? '<div class="notice info"><b>Probebetrieb:</b> Mails werden nur als Datei abgelegt, nicht gesendet.</div>' : ''}
     <section class="card">
       <h2>Ihre Angaben</h2>
@@ -1187,6 +1594,7 @@ async function renderSettings() {
   byId('sModel').addEventListener('change', (e) => { s.modell = e.target.value; persist(); });
   document.querySelectorAll('input[name=weg]').forEach((r) => r.addEventListener('change', () => {
     s.mailWeg = r.value;
+    s.testmailOk = '';
     document.querySelectorAll('.radio').forEach((x) => x.classList.toggle('on', x.querySelector('input').checked));
     persist();
   }));
@@ -1229,6 +1637,8 @@ async function renderSettings() {
     try {
       const r = await api('/api/mail/send', { to: s.email, subject: 'Testmail aus dem Speditions-Tool', body: 'Diese Testmail zeigt, dass der Versand aus dem Speditions-Tool funktioniert.\n\n' + String(s.signatur || '').trim() + '\n' });
       if (!r.ok) throw new Error(r.fehler);
+      s.testmailOk = nowIso();
+      saveSettings().catch(() => {});
       out.innerHTML = `<span style="color:var(--green-dark);font-weight:700">Gesendet über ${esc(wegName(r.weg))}${r.konto ? ' (' + esc(r.konto) + ')' : ''}. Bitte im Posteingang nachsehen.</span>`;
     } catch (e) { out.innerHTML = `<span style="color:var(--red)">${esc(mailError(e.message))}</span>`; }
   };
@@ -1238,20 +1648,17 @@ async function renderSettings() {
     const btn = byId('btnClaudeTest');
     btn.disabled = true;
     out.innerHTML = '<span class="muted">Claude wird gefragt, das dauert etwa 10 bis 30 Sekunden …</span>';
-    try {
-      const r = await api('/api/claude/start', { kind: 'test', prompt: 'Antworte nur mit dem Wort OK.', model: s.modell || 'opus' });
-      const live = { searches: 0, fetches: 0, steps: [], result: null };
-      const w = watchTask(r.task, {
-        onLines: (lines) => lines.forEach((l) => parseEvent(l, live)),
-        onDone: (pr) => {
-          btn.disabled = false;
-          const res = live.result;
-          if (res && !res.is_error && /ok/i.test(String(res.result || ''))) out.innerHTML = '<span style="color:var(--green-dark);font-weight:700">Claude antwortet. Alles bereit.</span>';
-          else out.innerHTML = `<span style="color:var(--red)">${esc(explainError(`${(res && res.result) || ''} ${pr.stderr || ''}`).replace('Die Suche ist fehlgeschlagen.', 'Claude hat nicht geantwortet.'))}</span>`;
-        },
-      });
-      onLeave(() => w.stop());
-    } catch (e) { btn.disabled = false; out.innerHTML = `<span style="color:var(--red)">${esc(explainError(e.message))}</span>`; }
+    const r = await claudeTesten(s.modell || 'opus');
+    if (r.abgebrochen || !byId('claudeRes')) return;
+    btn.disabled = false;
+    if (r.ok) {
+      s.claudeOk = nowIso();
+      saveSettings().catch(() => {});
+      out.innerHTML = '<span style="color:var(--green-dark);font-weight:700">Claude antwortet. Alles bereit.</span>';
+    } else {
+      const login = claudeFehlerArt(r.fehler) === 'anmelden';
+      out.innerHTML = `<span style="color:var(--red)">${login ? 'Claude ist auf diesem Computer nicht angemeldet.' : esc(explainError(r.fehler).replace('Die Suche ist fehlgeschlagen.', 'Claude hat nicht geantwortet.'))}</span>${login ? ' <a href="#/einrichtung/3">Zur Anmeldung</a>' : ''}`;
+    }
   };
 
   byId('btnFolder').onclick = () => api('/api/open-folder', {}).catch((e) => toast(e.message, true));
@@ -1275,15 +1682,27 @@ async function boot() {
     main.innerHTML = `<div class="notice err"><b>Das Tool antwortet nicht.</b> ${esc(e.message)}</div>`;
     return;
   }
-  if (!S.settings.eingerichtet) {
+  const erstesMal = !S.settings.eingerichtet;
+  let speichern = false;
+  if (erstesMal) {
     S.settings.eingerichtet = true;
     if (!S.settings.mailWeg && S.status.mailWeg && S.status.mailWeg !== 'probe') S.settings.mailWeg = S.status.mailWeg;
-    await saveSettings().catch(() => {});
+    speichern = true;
   }
+  // Installations from before the guided setup that are already filled in count as set up.
+  if (!S.settings.einrichtung) {
+    S.settings.einrichtung = !erstesMal && sigOk() && emailOk(S.settings.email) ? 'fertig' : 'offen';
+    speichern = true;
+  }
+  if (speichern) await saveSettings().catch(() => {});
   const fv = byId('footVersion');
   if (fv) fv.textContent = 'Version ' + (S.status.version || '');
   const fw = byId('footWunsch');
   if (fw) fw.onclick = () => openWunsch('');
+  // Not set up yet: open the guided setup instead of the start page.
+  if (S.settings.einrichtung !== 'fertig' && !sessionStorage.getItem('einrichtungSpaeter') && /^(#\/?)?$/.test(location.hash)) {
+    history.replaceState(null, '', '#/einrichtung');
+  }
   window.addEventListener('hashchange', route);
   await route();
   setInterval(() => { api('/api/status').then((st) => { S.status = st; }).catch(() => {}); }, 120000);

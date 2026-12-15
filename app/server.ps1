@@ -281,6 +281,75 @@ function Resolve-ClaudeLaunch([string]$exe) {
   return @{ File = $env:ComSpec; Args = @('/d', '/s', '/c', $exe) }
 }
 
+# Started from inside another Claude Code session (only when testing): drop that session's variables,
+# so claude uses the normal login of this computer. Started normally, the environment stays as it is.
+function Reset-ClaudeEnv($psi) {
+  if ($env:CLAUDECODE -or $env:CLAUDE_CODE_ENTRYPOINT -or $env:SPEDITIONS_ENV_CLEAN) {
+    foreach ($k in @($psi.EnvironmentVariables.Keys)) {
+      if ($k -match '^(ANTHROPIC_|CLAUDE_CODE_|CLAUDECODE$|CLAUDE_AGENT_|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_PREVIEW|USE_STAGING_OAUTH|USE_LOCAL_OAUTH)') {
+        $psi.EnvironmentVariables.Remove($k)
+      }
+    }
+  }
+}
+
+# Is Claude Code signed in on this computer? "claude auth status" answers within seconds and uses no quota.
+# angemeldet stays $null when the answer is unclear, for example with an older Claude Code.
+function Get-ClaudeAnmeldung {
+  $r = [ordered]@{ gefunden = $false; angemeldet = $null; konto = ''; abo = '' }
+  $exe = Find-Claude
+  if (-not $exe) { return $r }
+  $r.gefunden = $true
+  $p = $null
+  try {
+    $launch = Resolve-ClaudeLaunch $exe
+    $all = @($launch.Args) + @('auth', 'status', '--json')
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = [string]$launch.File
+    $psi.Arguments = (($all | ForEach-Object { ConvertTo-WinArg ([string]$_) }) -join ' ')
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = $Utf8
+    $psi.WorkingDirectory = $LocalDir
+    Reset-ClaudeEnv $psi
+    $p = [Diagnostics.Process]::Start($psi)
+    try { $p.StandardInput.Close() } catch {}
+    $outTask = $p.StandardOutput.ReadToEndAsync()
+    $null = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit(20000)) {
+      Write-Log 'Claude-Anmeldung pruefen: keine Antwort nach 20 Sekunden'
+      try { $p.Kill() } catch {}
+      return $r
+    }
+    $out = ''
+    if ($outTask.Wait(3000)) { $out = [string]$outTask.Result }
+    $a = $out.IndexOf('{')
+    $b = $out.LastIndexOf('}')
+    if ($a -ge 0 -and $b -gt $a) {
+      $j = $out.Substring($a, $b - $a + 1) | ConvertFrom-Json
+      if ($null -ne $j.loggedIn) { $r.angemeldet = [bool]$j.loggedIn }
+      if ($j.email) { $r.konto = [string]$j.email }
+      if ($j.subscriptionType) { $r.abo = [string]$j.subscriptionType }
+    }
+  } catch { Write-Log ('Claude-Anmeldung pruefen: ' + (Get-ErrorText $_)) }
+  finally { if ($p) { try { $p.Dispose() } catch {} } }
+  return $r
+}
+
+# Opens a window with "claude auth login": Claude shows its sign-in page in the browser.
+# The window closes by itself after a successful sign-in and stays open when something went wrong.
+function Start-ClaudeLogin {
+  $exe = Find-Claude
+  if (-not $exe) { throw 'CLAUDE_NICHT_GEFUNDEN' }
+  if (-not $OnWindows) { throw 'NUR_WINDOWS' }
+  $line = 'title Claude-Anmeldung& echo Bitte im Browser bei Claude anmelden. Dieses Fenster schliesst sich danach von selbst.& call "' + $exe + '" auth login || pause'
+  Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /s /c "' + $line + '"') -WorkingDirectory $LocalDir
+  Write-Log 'Claude-Anmeldung geoeffnet'
+}
+
 function Start-ClaudeTask([string]$kind, [string]$prompt, [string]$schema, [string]$model, [string]$effort, [bool]$minimal) {
   $exe = Find-Claude
   if (-not $exe) { throw 'CLAUDE_NICHT_GEFUNDEN' }
@@ -323,15 +392,7 @@ function Start-ClaudeTask([string]$kind, [string]$prompt, [string]$schema, [stri
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
   $psi.WorkingDirectory = $dir
-  # Started from inside another Claude Code session (only when testing): drop that session's variables,
-  # so claude uses the normal login of this computer. Started normally, the environment stays as it is.
-  if ($env:CLAUDECODE -or $env:CLAUDE_CODE_ENTRYPOINT -or $env:SPEDITIONS_ENV_CLEAN) {
-    foreach ($k in @($psi.EnvironmentVariables.Keys)) {
-      if ($k -match '^(ANTHROPIC_|CLAUDE_CODE_|CLAUDECODE$|CLAUDE_AGENT_|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_PREVIEW|USE_STAGING_OAUTH|USE_LOCAL_OAUTH)') {
-        $psi.EnvironmentVariables.Remove($k)
-      }
-    }
-  }
+  Reset-ClaudeEnv $psi
 
   $proc = New-Object System.Diagnostics.Process
   $proc.StartInfo = $psi
@@ -793,6 +854,8 @@ function Invoke-Api($ctx, [string]$path, [string]$method) {
       Send-Json $ctx @{ ok = $true; task = $id }
       return
     }
+    '/api/claude/anmeldung' { Send-Json $ctx (Get-ClaudeAnmeldung); return }
+    '/api/claude/anmelden' { Start-ClaudeLogin; Send-Json $ctx @{ ok = $true }; return }
     '/api/claude/poll' {
       $off = 0L
       [void][long]::TryParse([string]$req.QueryString['offset'], [ref]$off)
@@ -878,6 +941,7 @@ function Invoke-Request($ctx) {
   }
   if ($path.StartsWith('/ui/')) { Send-File $ctx $UiDir $path.Substring(4); return }
   if ($path.StartsWith('/prompts/')) { Send-File $ctx $PromptDir $path.Substring(9); return }
+  if ($path -eq '/anleitung') { Send-File $ctx (Split-Path -Parent $AppDir) 'Anleitung.html'; return }
   if ($path.StartsWith('/api/')) {
     if ([string]$req.Headers['X-Tool-Token'] -ne $Token) { Send-Json $ctx @{ fehler = 'TOKEN' } 403; return }
     $origin = [string]$req.Headers['Origin']

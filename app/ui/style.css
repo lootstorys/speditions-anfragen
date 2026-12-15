@@ -219,3 +219,17 @@ code, .mono { font-family: Consolas, "SF Mono", Menlo, monospace; font-size: .88
 /* toast */
 .toast { position: fixed; left: 50%; bottom: 5.5rem; transform: translateX(-50%); background: #1f2a24; color: #fff; padding: .7rem 1.1rem; border-radius: 10px; font-weight: 600; z-index: 60; box-shadow: 0 8px 24px rgba(0, 0, 0, .2); max-width: 90vw; }
 .toast.err { background: var(--red); }
+
+/* guided setup */
+.wz-steps { list-style: none; display: flex; flex-wrap: wrap; gap: .5rem; padding: 0; margin: .2rem 0 1.1rem; }
+.wz-steps button { display: inline-flex; align-items: center; gap: .55rem; font: inherit; font-weight: 600; padding: .35rem .95rem .35rem .4rem; border-radius: 99px; border: 1px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; }
+.wz-steps button[disabled] { cursor: default; }
+.wz-steps .step { background: #b8c1b5; }
+.wz-steps li.done button { color: var(--green-dark); }
+.wz-steps li.done .step, .wz-steps li.cur .step { background: var(--green); }
+.wz-steps li.cur button { border-color: var(--green); background: var(--green-soft); color: var(--green-dark); }
+.wz .card p, .wz .card .notice { max-width: 700px; }
+.wz .card input { max-width: 30rem; }
+.wz-nav { margin-top: 1.4rem; }
+.spin.sm { display: inline-block; width: 1em; height: 1em; border-width: 2px; vertical-align: -.15em; margin-right: .5rem; }
+.foot-links { display: flex; gap: .4rem 1.2rem; flex-wrap: wrap; align-items: center; }
